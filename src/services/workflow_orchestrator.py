@@ -12,11 +12,9 @@ from src.workflows.workflow_types import WorkflowType
 from src.models.workflow_models import WorkflowResult
 from src.services.workflow_router import get_workflow_type
 from src.services.workflows.base_handler import BaseWorkflowHandler
-from src.services.workflows.text_extraction_handler import TextExtractionHandler
-from src.services.workflows.default_handler import DefaultHandler
-from src.services.workflows.azure_di_handler import AzureDIHandler
-from src.services.workflows.ocr_images_handler import OcrImagesHandler
-from src.services.workflows.gemini_handler import GeminiHandler
+from src.services.workflows.general_handler import GeneralHandler
+from src.services.workflows.tables_handler import TablesHandler
+from src.services.workflows.text_handler import TextHandler
 from src.core.error_handling import ExtractionError
 
 logger = logging.getLogger(__name__)
@@ -53,11 +51,9 @@ class WorkflowOrchestrator:
 
         # Initialize all workflow handlers
         self.workflow_handlers: dict[WorkflowType, BaseWorkflowHandler] = {
-            WorkflowType.TEXT_EXTRACTION: TextExtractionHandler(),
-            WorkflowType.MISTRAL: DefaultHandler(),
-            WorkflowType.AZURE_DOCUMENT_INTELLIGENCE: AzureDIHandler(),
-            WorkflowType.OCR_WITH_IMAGES: OcrImagesHandler(),
-            WorkflowType.GEMINI: GeminiHandler(),
+            WorkflowType.GENERAL: GeneralHandler(),
+            WorkflowType.TABLES: TablesHandler(),
+            WorkflowType.TEXT: TextHandler(),
         }
 
         self._initialized = True
@@ -74,12 +70,6 @@ class WorkflowOrchestrator:
     ) -> WorkflowResult:
         """Execute the appropriate workflow for a PDF document.
 
-        This is the main entry point for document processing. It:
-        1. Determines which workflow to use (via router or explicit selection)
-        2. Gets the appropriate handler
-        3. Executes the workflow
-        4. Returns the results
-
         Args:
             pdf_path: Path to the PDF file to process
             query: User query providing context for extraction (optional)
@@ -87,26 +77,11 @@ class WorkflowOrchestrator:
             explicit_workflow: Explicit workflow name to use (overrides routing)
 
         Returns:
-            WorkflowResult containing:
-                - content: Extracted text content
-                - metadata: Information about extraction process
-                - sections: Optional page-by-page sections
-                - validation_report: Optional validation results
+            WorkflowResult containing extracted content and metadata
 
         Raises:
             ExtractionError: If workflow execution fails
             ValueError: If explicit_workflow is invalid
-            FileNotFoundError: If PDF file doesn't exist
-
-        Examples:
-            >>> orchestrator = get_workflow_orchestrator()
-            >>> result = await orchestrator.execute_workflow(
-            ...     pdf_path="/path/to/file.pdf",
-            ...     query="extract all tables",
-            ...     enable_validation=False
-            ... )
-            >>> print(result.content)
-            >>> print(result.metadata["workflow"])
         """
         # Step 1: Determine workflow type
         workflow_type = get_workflow_type(query, explicit_workflow)
@@ -163,8 +138,9 @@ class WorkflowOrchestrator:
         """
         handler = self.workflow_handlers.get(workflow_type)
         if not handler:
+            wf_value = workflow_type.value if hasattr(workflow_type, 'value') else str(workflow_type)
             raise ValueError(
-                f"Unknown workflow type: {workflow_type.value}. "
+                f"Unknown workflow type: {wf_value}. "
                 f"Available: {[wf.value for wf in self.workflow_handlers.keys()]}"
             )
         return handler
@@ -187,13 +163,6 @@ def get_workflow_orchestrator() -> WorkflowOrchestrator:
 
     Returns:
         WorkflowOrchestrator instance
-
-    Examples:
-        >>> orchestrator = get_workflow_orchestrator()
-        >>> result = await orchestrator.execute_workflow(
-        ...     pdf_path="file.pdf",
-        ...     query="extract tables"
-        ... )
     """
     global _orchestrator_instance
     if _orchestrator_instance is None:

@@ -22,8 +22,8 @@ class ExtractionRequest(BaseModel):
     )
     workflow: Optional[str] = Field(
         default=None,
-        description="Explicit workflow to use (mistral, gemini, azure_di, ocr_images, text_extraction)",
-        example="mistral",
+        description="Explicit workflow to use (general, tables, text)",
+        example="general",
     )
 
 
@@ -65,8 +65,8 @@ class ExtractionResponse(BaseModel):
                 "status": "success",
                 "content": "Extracted text content from PDF...",
                 "metadata": {
-                    "workflow": "mistral",
-                    "provider": "mistral",
+                    "workflow": "general",
+                    "primary_provider": "mistral",
                     "pages": 5,
                     "processing_time_seconds": 12.34,
                 },
@@ -134,11 +134,9 @@ class WorkflowListResponse(BaseModel):
         json_schema_extra = {
             "example": {
                 "workflows": {
-                    "mistral": "General-purpose extraction using Mistral AI",
-                    "gemini": "High-quality extraction using Google Gemini",
-                    "azure_di": "Best for complex tables and forms",
-                    "ocr_images": "Best for scanned documents and images",
-                    "text_extraction": "Fast extraction without AI",
+                    "general": "Mistral + Gemini cross-validation for most documents",
+                    "tables": "Azure DI + pdfplumber for table-heavy documents",
+                    "text": "pdfplumber + Gemini for images + Mistral fallback",
                 }
             }
         }

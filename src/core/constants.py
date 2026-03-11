@@ -31,11 +31,9 @@ REQUEST_TIMEOUT = 120
 
 # Workflow Keywords
 WORKFLOW_KEYWORDS = {
-    "text_extraction": ["text extraction", "pdfplumber", "no ai", "simple extract"],
-    "azure_di": ["azure di", "document intelligence", "smart tables", "form recognition"],
-    "ocr_images": ["ocr", "images", "charts", "diagrams", "vision", "scanned"],
-    "gemini": ["gemini", "google"],
-    "mistral": ["mistral", "default"]
+    "general": ["general", "extract", "mistral", "gemini", "default"],
+    "tables": ["tables", "forms", "azure", "structured", "invoice", "layout"],
+    "text": ["text", "pdfplumber", "no ai", "plain", "simple"],
 }
 """Keywords used to determine which workflow to use based on user query."""
 

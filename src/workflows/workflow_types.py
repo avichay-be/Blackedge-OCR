@@ -11,19 +11,15 @@ from enum import Enum
 class WorkflowType(Enum):
     """Available extraction workflows.
 
-    Each workflow uses different AI providers or extraction strategies:
-    - MISTRAL: General-purpose extraction using Mistral AI via Azure OpenAI
-    - TEXT_EXTRACTION: Fast extraction using pdfplumber (no AI)
-    - AZURE_DOCUMENT_INTELLIGENCE: Optimized for complex tables and forms
-    - OCR_WITH_IMAGES: Best for scanned documents, charts, and diagrams
-    - GEMINI: High-quality extraction using Google Gemini
+    Each workflow combines multiple providers for optimal results:
+    - GENERAL: Mistral (all pages) + Gemini (nth-page sampling) cross-validation
+    - TABLES: Azure Document Intelligence + pdfplumber compare & merge
+    - TEXT: pdfplumber text extraction + Gemini for images + Mistral fallback
     """
 
-    MISTRAL = "mistral"
-    TEXT_EXTRACTION = "text_extraction"
-    AZURE_DOCUMENT_INTELLIGENCE = "azure_di"
-    OCR_WITH_IMAGES = "ocr_images"
-    GEMINI = "gemini"
+    GENERAL = "general"
+    TABLES = "tables"
+    TEXT = "text"
 
     @classmethod
     def from_string(cls, workflow_str: str) -> "WorkflowType":
@@ -40,22 +36,27 @@ class WorkflowType(Enum):
         """
         workflow_str = workflow_str.lower().strip()
 
-        # Handle common aliases
         alias_map = {
-            "default": cls.MISTRAL,
-            "text": cls.TEXT_EXTRACTION,
-            "azure_di": cls.AZURE_DOCUMENT_INTELLIGENCE,
-            "azure-di": cls.AZURE_DOCUMENT_INTELLIGENCE,
-            "azuredi": cls.AZURE_DOCUMENT_INTELLIGENCE,
-            "azure": cls.AZURE_DOCUMENT_INTELLIGENCE,
-            "ocr": cls.OCR_WITH_IMAGES,
-            "ocr_images": cls.OCR_WITH_IMAGES,
+            "default": cls.GENERAL,
+            "mistral": cls.GENERAL,
+            "gemini": cls.GENERAL,
+            "general": cls.GENERAL,
+            "tables": cls.TABLES,
+            "table": cls.TABLES,
+            "azure_di": cls.TABLES,
+            "azure-di": cls.TABLES,
+            "azuredi": cls.TABLES,
+            "azure": cls.TABLES,
+            "forms": cls.TABLES,
+            "text": cls.TEXT,
+            "text_extraction": cls.TEXT,
+            "pdfplumber": cls.TEXT,
+            "ocr": cls.GENERAL,
         }
 
         if workflow_str in alias_map:
             return alias_map[workflow_str]
 
-        # Try exact match
         for workflow_type in cls:
             if workflow_type.value == workflow_str:
                 return workflow_type
