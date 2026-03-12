@@ -24,6 +24,7 @@ from src.services.clients.mistral_client import MistralClient
 from src.services.clients.openai_client import OpenAIClient
 from src.services.clients.gemini_client import GeminiClient
 from src.services.clients.azure_di_client import AzureDIClient
+from src.services.clients.text_extraction_client import TextExtractionClient
 from src.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -70,6 +71,7 @@ class ClientFactory:
         self._openai_client: Optional[OpenAIClient] = None
         self._gemini_client: Optional[GeminiClient] = None
         self._azure_di_client: Optional[AzureDIClient] = None
+        self._text_extraction_client: Optional[TextExtractionClient] = None
 
         self._initialized = True
 
@@ -139,6 +141,19 @@ class ClientFactory:
             self._azure_di_client = AzureDIClient()
         return self._azure_di_client
 
+    @property
+    def text_extraction(self) -> TextExtractionClient:
+        """
+        Get or create TextExtraction client (lazy initialization).
+
+        Returns:
+            TextExtractionClient: pdfplumber-based extraction client
+        """
+        if self._text_extraction_client is None:
+            logger.info("Creating TextExtraction client (lazy initialization)")
+            self._text_extraction_client = TextExtractionClient()
+        return self._text_extraction_client
+
     def get_client(self, provider: str):
         """
         Get client by provider name.
@@ -162,10 +177,12 @@ class ClientFactory:
             return self.gemini
         elif provider in ["azure_di", "azure-di", "azuredi"]:
             return self.azure_di
+        elif provider in ["text_extraction", "text-extraction", "pdfplumber"]:
+            return self.text_extraction
         else:
             raise ValueError(
                 f"Unknown provider: {provider}. "
-                f"Available: mistral, openai, gemini, azure_di"
+                f"Available: mistral, openai, gemini, azure_di, text_extraction"
             )
 
     async def health_check_all(self) -> Dict[str, Dict[str, Any]]:
@@ -225,6 +242,16 @@ class ClientFactory:
                     "error": str(e),
                 }
 
+        if self._text_extraction_client is not None:
+            try:
+                health_results["text_extraction"] = await self._text_extraction_client.health_check()
+            except Exception as e:
+                health_results["text_extraction"] = {
+                    "status": "unhealthy",
+                    "provider": "text_extraction",
+                    "error": str(e),
+                }
+
         logger.info(
             "Health check complete",
             extra={"active_clients": len(health_results), "results": health_results},
@@ -263,6 +290,10 @@ class ClientFactory:
             self._azure_di_client = None
             cleanup_count += 1
 
+        if self._text_extraction_client is not None:
+            self._text_extraction_client = None
+            cleanup_count += 1
+
         logger.info(f"Cleaned up {cleanup_count} clients")
 
     def get_active_clients(self) -> list:
@@ -282,6 +313,8 @@ class ClientFactory:
             active.append("gemini")
         if self._azure_di_client is not None:
             active.append("azure_di")
+        if self._text_extraction_client is not None:
+            active.append("text_extraction")
 
         return active
 
@@ -297,6 +330,7 @@ class ClientFactory:
         self._openai_client = None
         self._gemini_client = None
         self._azure_di_client = None
+        self._text_extraction_client = None
 
 
 # Global factory instance

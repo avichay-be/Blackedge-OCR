@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     MAX_CONCURRENT_REQUESTS: int = Field(5, description="Maximum concurrent API requests")
     REQUEST_TIMEOUT: int = Field(120, description="Request timeout in seconds")
 
+    # Gemini Sampling Configuration
+    GEMINI_SAMPLE_SIMILARITY_THRESHOLD: float = Field(
+        0.85, description="Similarity threshold for Gemini cross-validation sampling"
+    )
+
     # Server Configuration
     HOST: str = Field("0.0.0.0", description="Server host")
     PORT: int = Field(8000, description="Server port")

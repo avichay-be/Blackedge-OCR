@@ -18,13 +18,10 @@ def get_workflow_type(
 ) -> WorkflowType:
     """Determine the appropriate workflow based on query keywords.
 
-    The routing logic follows a priority order from most specific to least specific:
-
-    1. TEXT_EXTRACTION - For simple text extraction without AI
-    2. AZURE_DOCUMENT_INTELLIGENCE - For documents with complex tables/forms
-    3. OCR_WITH_IMAGES - For scanned documents with images/charts
-    4. GEMINI - For high-quality extraction with Google Gemini
-    5. MISTRAL - Default fallback for general-purpose extraction
+    Routing priority:
+    1. TABLES - For documents with complex tables/forms
+    2. TEXT - For simple text extraction without AI
+    3. GENERAL - Default for everything else
 
     Args:
         query: User query string to analyze for keywords
@@ -35,21 +32,7 @@ def get_workflow_type(
 
     Raises:
         ValueError: If explicit_workflow is invalid
-
-    Examples:
-        >>> get_workflow_type("extract all tables with azure di")
-        WorkflowType.AZURE_DOCUMENT_INTELLIGENCE
-
-        >>> get_workflow_type("use gemini for high quality extraction")
-        WorkflowType.GEMINI
-
-        >>> get_workflow_type("extract text from scanned document")
-        WorkflowType.OCR_WITH_IMAGES
-
-        >>> get_workflow_type("extract data")
-        WorkflowType.MISTRAL  # default
     """
-    # If explicit workflow specified, use that
     if explicit_workflow:
         try:
             workflow_type = WorkflowType.from_string(explicit_workflow)
@@ -62,11 +45,27 @@ def get_workflow_type(
                 f"Valid options: {[wf.value for wf in WorkflowType]}"
             )
 
-    # Analyze query for keywords
     query_lower = query.lower() if query else ""
 
-    # Priority 1: TEXT_EXTRACTION (no AI)
-    text_extraction_keywords = [
+    # Priority 1: TABLES (tables/forms/structured)
+    tables_keywords = [
+        "tables",
+        "table extraction",
+        "azure di",
+        "document intelligence",
+        "forms",
+        "form",
+        "invoice",
+        "structured document",
+        "layout",
+        "smart tables",
+    ]
+    if any(keyword in query_lower for keyword in tables_keywords):
+        logger.info("Routing to TABLES workflow (keyword match)")
+        return WorkflowType.TABLES
+
+    # Priority 2: TEXT (simple text, no AI)
+    text_keywords = [
         "text extraction",
         "text only",
         "pdfplumber",
@@ -75,57 +74,13 @@ def get_workflow_type(
         "simple extraction",
         "plain text",
     ]
-    if any(keyword in query_lower for keyword in text_extraction_keywords):
-        logger.info("Routing to TEXT_EXTRACTION workflow (keyword match)")
-        return WorkflowType.TEXT_EXTRACTION
+    if any(keyword in query_lower for keyword in text_keywords):
+        logger.info("Routing to TEXT workflow (keyword match)")
+        return WorkflowType.TEXT
 
-    # Priority 2: AZURE_DOCUMENT_INTELLIGENCE (tables/forms)
-    azure_di_keywords = [
-        "azure di",
-        "azure document intelligence",
-        "document intelligence",
-        "smart tables",
-        "table extraction",
-        "form",
-        "invoice",
-        "structured document",
-        "layout",
-    ]
-    if any(keyword in query_lower for keyword in azure_di_keywords):
-        logger.info("Routing to AZURE_DOCUMENT_INTELLIGENCE workflow (keyword match)")
-        return WorkflowType.AZURE_DOCUMENT_INTELLIGENCE
-
-    # Priority 3: OCR_WITH_IMAGES (scanned docs/images)
-    ocr_keywords = [
-        "ocr",
-        "images",
-        "charts",
-        "diagrams",
-        "scanned",
-        "scan",
-        "handwritten",
-        "visual content",
-        "image extraction",
-    ]
-    if any(keyword in query_lower for keyword in ocr_keywords):
-        logger.info("Routing to OCR_WITH_IMAGES workflow (keyword match)")
-        return WorkflowType.OCR_WITH_IMAGES
-
-    # Priority 4: GEMINI (high quality)
-    gemini_keywords = [
-        "gemini",
-        "google",
-        "high quality",
-        "best quality",
-        "maximum quality",
-    ]
-    if any(keyword in query_lower for keyword in gemini_keywords):
-        logger.info("Routing to GEMINI workflow (keyword match)")
-        return WorkflowType.GEMINI
-
-    # Priority 5: MISTRAL (default)
-    logger.info("Routing to MISTRAL workflow (default)")
-    return WorkflowType.MISTRAL
+    # Priority 3: GENERAL (default)
+    logger.info("Routing to GENERAL workflow (default)")
+    return WorkflowType.GENERAL
 
 
 def get_workflow_description(workflow_type: WorkflowType) -> str:
@@ -138,25 +93,20 @@ def get_workflow_description(workflow_type: WorkflowType) -> str:
         String description of the workflow
     """
     descriptions = {
-        WorkflowType.MISTRAL: (
-            "General-purpose extraction using Mistral AI. "
-            "Best for general documents with a good balance of speed, cost, and quality."
+        WorkflowType.GENERAL: (
+            "General-purpose extraction using Mistral AI with Gemini cross-validation. "
+            "Mistral processes all pages, Gemini samples every nth page for quality checking. "
+            "Best for most documents with a good balance of speed, cost, and quality."
         ),
-        WorkflowType.TEXT_EXTRACTION: (
-            "Fast text extraction using pdfplumber without AI. "
-            "Best for simple text-based PDFs where AI enhancement is not needed."
-        ),
-        WorkflowType.AZURE_DOCUMENT_INTELLIGENCE: (
-            "Intelligent extraction using Azure Document Intelligence. "
+        WorkflowType.TABLES: (
+            "Table-focused extraction using Azure Document Intelligence with pdfplumber validation. "
+            "Both extract independently, results are compared and merged. "
             "Best for documents with complex tables, forms, and structured layouts."
         ),
-        WorkflowType.OCR_WITH_IMAGES: (
-            "OCR extraction with image processing using OpenAI Vision. "
-            "Best for scanned documents, charts, diagrams, and images with text."
-        ),
-        WorkflowType.GEMINI: (
-            "High-quality extraction using Google Gemini. "
-            "Best for when extraction quality is the top priority."
+        WorkflowType.TEXT: (
+            "Text-first extraction using pdfplumber with AI fallbacks. "
+            "Pages with images are sent to Gemini, problem pages to Mistral. "
+            "Best for text-heavy PDFs where AI enhancement is minimal."
         ),
     }
 

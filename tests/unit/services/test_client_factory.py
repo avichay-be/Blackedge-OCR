@@ -232,6 +232,21 @@ class TestClientFactory:
         assert factory._openai_client is None
         assert factory._gemini_client is None
         assert factory._azure_di_client is None
+        assert factory._text_extraction_client is None
+
+    @patch("src.services.client_factory.TextExtractionClient")
+    def test_text_extraction_lazy_initialization(self, mock_text):
+        """Test that TextExtraction client is lazily initialized."""
+        factory = ClientFactory()
+        factory.reset()
+
+        assert factory._text_extraction_client is None
+
+        mock_text.return_value = MagicMock()
+        client = factory.text_extraction
+
+        assert client is not None
+        mock_text.assert_called_once()
 
     @patch("src.services.client_factory.AzureDIClient")
     def test_get_client_azure_di_variants(self, mock_azure):
